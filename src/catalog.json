@@ -33,5 +33,12 @@
     "language": "it",
     "theme": "Italian art songs · O del mio amato ben",
     "pdfUrl": "/scores/donaudy-italiano.pdf"
+  },
+  {
+    "id": "demo-cadencia",
+    "title": "Cadencia en do — ejercicio SATB",
+    "language": "es",
+    "theme": "Ejercicio original · 4 voces",
+    "pdfUrl": "/scores/demo-cadencia.pdf"
   }
 ]

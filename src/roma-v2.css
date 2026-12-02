@@ -255,3 +255,6 @@ html.ios12 .topbar .tools>*+*,html.ios12 .ct-reader-dock>*+*,html.ios12 .ct-agen
 
 /* Three study collection tabs can wrap safely on a narrow phone. */
 .study-tabs{display:flex;flex-wrap:wrap}.study-tabs button{flex:1 1 auto;min-width:0;white-space:normal}
+
+/* Demo: official compact resource controls, with a local SATB cycle. */
+.study-featured-dock .study-satb-loop{display:flex;align-items:center;gap:8px;margin:6px 0;font-weight:600}.study-featured-dock .study-satb-loop input{flex:0 0 auto;width:auto;min-height:0}.study-featured-dock [data-satb-status]{display:block;font-size:12px;line-height:1.35}.study-featured-dock .study-media-header label.study-satb-loop{display:flex}
