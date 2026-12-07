@@ -9,6 +9,32 @@ function zoomScroll(scroll,fromFocus,toFocus,ratio){
   top:Math.max(0,(scroll.top+fromFocus.y)*ratio-toFocus.y)
  };
 }
+// Capture a point relative to a page, not to the whole scrolling strip.
+function pageAt(pages,x,y,horizontal){
+ var result=null,best=Infinity,line=horizontal?x:y;
+ var second=horizontal?y:x;
+ Object.keys(pages).forEach(function(key){
+  var o=pages[key],r=o.shell.getBoundingClientRect();
+  if(!r.width||!r.height)return;
+  var start=horizontal?r.left:r.top,end=horizontal?r.right:r.bottom;
+  var acrossStart=horizontal?r.top:r.left,acrossEnd=horizontal?r.bottom:r.right;
+  var score=Math.max(start-line,0,line-end)+Math.max(acrossStart-second,0,second-acrossEnd)/10000;
+  if(score<best){best=score;result={page:Number(key),rect:r}}
+ });
+ return result;
+}
+function captureAnchor(root,pages,horizontal,focus){
+ var r=root.getBoundingClientRect(),x=r.left+focus.x,y=r.top+focus.y,hit=pageAt(pages,x,y,horizontal);
+ if(!hit)return null;var b=hit.rect;
+ function unit(n){return Math.max(0,Math.min(1,n))}
+ return {page:hit.page,x:unit((x-b.left)/b.width),y:unit((y-b.top)/b.height)};
+}
+function restoreAnchor(root,pages,anchor,focus,snapBook){
+ var page=anchor&&pages[anchor.page];if(!page)return;
+ var r=root.getBoundingClientRect(),b=page.shell.getBoundingClientRect();
+ root.scrollLeft=Math.max(0,root.scrollLeft+b.left-r.left+(snapBook?0:anchor.x*b.width-focus.x));
+ root.scrollTop=Math.max(0,root.scrollTop+b.top-r.top+anchor.y*b.height-focus.y);
+}
 function attach(options){
  if(current)current.destroy();
  var viewer=options.viewer,paper=options.paper,pan=null,pinch=null,raf=0,wheelTimer=0,wheel=null;
@@ -30,7 +56,7 @@ function attach(options){
   stopMomentum();pan=null;wheel=null;clearTimeout(wheelTimer);
   var a=point(touches[0]),b=point(touches[1]);
   pinch={distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),scale:options.getScale(),
-   origin:midpoint(a,b),focus:midpoint(a,b),scroll:snapshot(),next:options.getScale()};
+   anchor:options.capture?options.capture(midpoint(a,b)):null,origin:midpoint(a,b),focus:midpoint(a,b),scroll:snapshot(),next:options.getScale()};
  }
  function start(e){
   if(!enabled()||!eligible(e.target))return;
@@ -78,7 +104,7 @@ function attach(options){
   if(pinch&&e.touches.length<2){
    var p=pinch;pinch=null;pan=null;paper.style.transform='';paper.style.transformOrigin='';
    var target=zoomScroll(p.scroll,p.origin,p.focus,p.next/p.scale);
-   if(Math.abs(p.next-p.scale)>.005)options.onZoom(p.next,target);
+   if(Math.abs(p.next-p.scale)>.005)options.onZoom(p.next,p.anchor?{anchor:p.anchor,focus:p.focus}:target);
    else{viewer.scrollLeft=target.left;viewer.scrollTop=target.top}
    e.preventDefault();return;
   }
@@ -88,19 +114,19 @@ function attach(options){
   }
  }
  function cancel(){
-  pan=null;pinch=null;paper.style.transform='';paper.style.transformOrigin='';stopMomentum();
+  pan=null;pinch=null;wheel=null;clearTimeout(wheelTimer);paper.style.transform='';paper.style.transformOrigin='';stopMomentum();
  }
  function onWheel(e){
   if(!e.ctrlKey||!enabled()||!eligible(e.target))return;
   e.preventDefault();stopMomentum();
-  if(!wheel){wheel={scale:options.getScale(),scroll:snapshot(),focus:point(e),next:options.getScale()}}
+  if(!wheel){wheel={scale:options.getScale(),scroll:snapshot(),anchor:options.capture?options.capture(point(e)):null,focus:point(e),next:options.getScale()}}
   wheel.next=clampScale(wheel.next*Math.exp(-e.deltaY*.012));wheel.focus=point(e);
   preview(wheel.next/wheel.scale,wheel.focus,wheel.focus,wheel.scroll);
   clearTimeout(wheelTimer);
   wheelTimer=setTimeout(function(){
    var w=wheel;wheel=null;paper.style.transform='';paper.style.transformOrigin='';
-   if(!w)return;var target=zoomScroll(w.scroll,w.focus,w.focus,w.next/w.scale);
-   if(Math.abs(w.next-w.scale)>.005)options.onZoom(w.next,target);
+   if(!w)return;
+   if(Math.abs(w.next-w.scale)>.005)options.onZoom(w.next,w.anchor?{anchor:w.anchor,focus:w.focus}:zoomScroll(w.scroll,w.focus,w.focus,w.next/w.scale));
   },120);
  }
  viewer.classList.add('gesture-enabled');
@@ -109,7 +135,7 @@ function attach(options){
  viewer.addEventListener('touchend',end,{passive:false});
  viewer.addEventListener('touchcancel',cancel,{passive:true});
  viewer.addEventListener('wheel',onWheel,{passive:false});
- var instance={destroy:function(){
+ var instance={cancel:cancel,destroy:function(){
   clearTimeout(wheelTimer);cancel();viewer.classList.remove('gesture-enabled');
   viewer.removeEventListener('touchstart',start);
   viewer.removeEventListener('touchmove',move);
@@ -121,5 +147,5 @@ function attach(options){
  current=instance;return instance;
 }
 function destroy(){if(current)current.destroy()}
-global.CoroPdfGestures={attach:attach,destroy:destroy,clampScale:clampScale,zoomScroll:zoomScroll};
+global.CoroPdfGestures={attach:attach,destroy:destroy,cancel:function(){if(current)current.cancel()},clampScale:clampScale,zoomScroll:zoomScroll,captureAnchor:captureAnchor,restoreAnchor:restoreAnchor,pageAt:pageAt};
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,5 +1,5 @@
 /* App shell cache only; persistent user PDFs and IndexedDB data are not removed. */
-const SHELL_CACHE = 'coro-hub-shell-v107';
+const SHELL_CACHE = 'coro-hub-shell-demo-v108';
 const PDF_CACHE = 'choir-downloaded-pdf-v1';
 const SHELL = [
   '/director-tones.js',
